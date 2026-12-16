@@ -82,11 +82,9 @@
 </main>
 
 <nav class="nav" aria-label="Điều hướng chính">
-<button class="active" data-screen="home" onclick="go('home')"><span>⌂</span>Trang chủ</button>
-<button data-screen="translate" onclick="go('translate')"><span>⌕</span>Dịch</button>
-<button data-screen="subtitles" onclick="go('subtitles')"><span>▤</span>Phụ đề</button>
-<button data-screen="editor" onclick="go('editor')"><span>◫</span>Video</button>
-<button data-screen="settings" onclick="go('settings')"><span>⚙</span>Cài đặt</button>
+ <button class="active" data-screen="home" onclick="go('home')"><span>⌂</span>Trang chủ</button>
+ <button data-screen="editor" onclick="go('editor')"><span>◫</span>Biên tập</button>
+ <button data-screen="settings" onclick="go('settings')"><span>⚙</span>Cài đặt</button>
 </nav>
 
 <div class="modal" id="authModal" role="dialog" aria-modal="true" aria-label="Tài khoản ConTra"><div class="glass panel modal-card"><div class="row"><div><div class="eyebrow">Tài khoản ConTra</div><h2 style="margin:5px 0">Chào mừng</h2></div><button class="secondary" onclick="closeAuth()">Đóng</button></div><div class="modal-tabs"><button id="loginTab" class="secondary active-tab" onclick="setAuthMode('login')">Đăng nhập</button><button id="registerTab" class="secondary" onclick="setAuthMode('register')">Đăng ký</button></div><label class="field" id="nameField"><span>Tên hiển thị</span><input id="authName" autocomplete="name" placeholder="Tên của bạn"></label><label class="field"><span>Email</span><input id="authEmail" type="email" autocomplete="email" placeholder="you@example.com"></label><label class="field"><span>Mật khẩu</span><input id="authPassword" type="password" autocomplete="current-password" placeholder="Mật khẩu"></label><button class="primary block" id="authSubmit" onclick="submitAuth()">Đăng nhập</button><p class="notice" id="authHint">Phiên đăng nhập sẽ được duy trì trên trình duyệt này khi backend được cấu hình.</p><div class="notice" id="authError"></div></div></div>
@@ -96,7 +94,7 @@
 const cfg=window.CONTRA_CONFIG||{};
 let supabaseClient=null,currentUser=null,authMode='login';
 if(window.supabase&&cfg.supabaseUrl&&cfg.supabaseAnonKey){supabaseClient=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});}
-function go(id){document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===id));document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.screen===id));window.scrollTo({top:0,behavior:'smooth'});}
+function go(id){document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===id));const navScreen=['translate','subtitles','download','voice'].includes(id)?'home':id;document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.screen===navScreen));window.scrollTo({top:0,behavior:'smooth'});}
 function showNotice(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.remove('hidden');clearTimeout(window.__toastTimer);window.__toastTimer=setTimeout(()=>t.classList.add('hidden'),3200);}
 function openAuth(){document.getElementById('authModal').classList.add('open');setAuthMode('login');}
 function closeAuth(){document.getElementById('authModal').classList.remove('open');}
