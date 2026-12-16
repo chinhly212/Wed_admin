@@ -189,3 +189,49 @@ Trong root content đã xác minh các key remote config `tiktok_support_link`, 
 ### 10.5. Bước truy tiếp
 
 Tiếp tục phân rã `o6/fb` và các composable được gọi từ nó để lấy danh sách tab/route thật; lần theo navigation graph và các screen-specific state holder. Không chỉnh giao diện Web dựa trên các key cấu hình đơn lẻ và không xem các module Tesseract/MyMemory/Whisper đã thêm trước đó là bằng chứng parity.
+
+
+## 11. Truy vết ViewModel chức năng và luồng bubble (2026-12-16)
+
+### 11.1. ViewModel chức năng chính `la/q3`
+
+Constructor của `la/q3` xác nhận nhóm dependency thực tế sau (đây là bằng chứng tầng xử lý, không phải suy đoán từ tên tab):
+
+- Dịch thuật và dữ liệu: `translationRepository`, `dataRepository`, `dataStoreManager`, `localLLMManager`, `geminiSyncService`, `deepSeekCookieStore`.
+- Phụ đề: `txtToSrtConverter`, `subtitleMerger`, cùng luồng dịch lại các dòng còn thiếu và chuẩn hóa dấu câu.
+- Biên tập video: `renderManager`, `VideoEditorViewModel`; xử lý video qua URI/cache, hỗ trợ đầu vào MP4, 3GP, WebM, MKV và MOV. State/model có overlay logo, overlay chữ, âm thanh, hiệu ứng âm thanh, timeline và xuất render.
+- Giọng đọc: System TTS, Piper offline, Kokoro offline, VieNeu v3 Turbo offline, VieNeu Nano offline, Edge TTS, TikTok TTS, CapCut TTS và các TTS hệ thống theo thiết bị.
+- Quản lý giọng: `piperModelManager`, `kokoroModelManager`, `vieneuModelManager`, `vieneuVoiceCatalog`, `vieneuVoiceCloner`, `vieneuNanoModelManager`, `vieneuNanoVoiceCatalog`.
+- Công cụ hỗ trợ: `readingSpeedOptimizer`, `cjkReviewPhase`, `fontManager`, `licenseManager`.
+
+Các chuỗi xử lý trong ViewModel còn xác nhận các thao tác: chọn/nhập video, copy URI vào cache, quản lý logo/chữ trên video, chọn audio clone, áp dụng audio filters, dịch batch phụ đề, retry dòng bị sót và xuất nội dung phụ đề. Đây là những luồng cần port thực chất, không thể thay bằng một nút giao diện trống.
+
+### 11.2. Bubble dịch màn hình thời gian thực
+
+- `ha/o0` được khởi tạo với `captureManager`, `translationRepository`, `dataRepository`; quản lý OCR engine, OCR blocks và service bubble.
+- Xử lý ảnh theo frame, gọi `recognizeToBlocks`, lọc CJK noise, reset/release OCR session; sau đó đưa văn bản qua hàng đợi dịch.
+- Có dấu vết engine `MLKIT` và `MARIAN_MT`, cache/prefs vị trí/kích thước bubble và tùy chọn TTS.
+- `ha/w0` giữ các luồng `sharedBlocks`, `engineFlow`, `isTtsEnabledFlow`, `isSubtitleVisibleFlow`.
+
+### 11.3. Các UI component đã thấy trực tiếp
+
+- `ha/v0` chứa UI chỉnh sửa/thêm quy tắc phát âm Piper và các trạng thái khởi động công cụ bóc tách/khởi tạo mô hình OCR.
+- `la/p` truy xuất remote config `tiktok_support_link`, hiển thị khu vực quản lý quy tắc phát âm Piper.
+- `n6/t9` là UI license/trial cũ, có thông báo yêu cầu kích hoạt và hết hạn dùng thử; bản Web theo yêu cầu phải bỏ toàn bộ gate này.
+
+### 11.4. Parity matrix cập nhật
+
+| Nhóm tính năng gốc | Bằng chứng nguồn | Việc Web cần làm |
+|---|---|---|
+| Dịch văn bản / engine | ViewModel `la/q3`, translationRepository, local LLM, Gemini/DeepSeek | Port lựa chọn engine, cấu hình, request/response và lỗi |
+| Bubble dịch màn hình | `ha/o0`, `ha/w0`, CaptureManager, OCR blocks | Dùng Screen Capture API do người dùng cấp quyền; giữ pipeline OCR → lọc → dịch → TTS |
+| Dịch phụ đề / SRT | txtToSrtConverter, subtitleMerger, retry missing lines | Port nhập/xuất SRT, ghép và dịch lại dòng lỗi |
+| Video editor | VideoEditorViewModel, renderManager, overlay/audio/timeline | Port timeline, layer, filter và render; kiểm tra codec/browser support |
+| TTS và model | Piper/Kokoro/VieNeu/Edge/TikTok/CapCut/System TTS | Ánh xạ từng engine khả thi trên Web, không giả lập engine offline bằng giọng khác |
+| Clone giọng | VieNeuVoiceCloner + catalog/model manager | Port upload/clone/catalog khi model và backend phù hợp; nếu không tương thích browser phải nêu rõ |
+| Font / phát âm | fontManager, Piper pronunciation rules | Port quản lý font và CRUD pronunciation rules |
+| Trial/license | `n6/t9`, `licenseManager` | Loại bỏ theo yêu cầu ConTra Web |
+
+### 11.5. Phạm vi còn thiếu
+
+Các class Compose đã bị R8 làm rối tên và chưa đủ symbol rõ nghĩa để liệt kê chính xác mọi destination/tab. Bảng trên xác nhận nhóm chức năng và backend/state holder; chưa phải bằng chứng rằng từng màn hình Web đã được port. Cần tiếp tục truy các composable được gọi từ `la/q3`, các navigation destinations và screen entry points, sau đó mới bắt đầu sửa frontend theo thứ tự từng chức năng.
