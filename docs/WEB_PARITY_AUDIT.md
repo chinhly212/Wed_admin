@@ -803,3 +803,59 @@ The Web implementation is therefore a static-image OCR + public translation fall
 4. Do not put Groq/Gemini API keys, DeepSeek/Google session cookies, or privileged credentials in static JS. Use a protected backend/proxy if those engines are to work.
 5. Offline translation/OCR models need opt-in downloads, progress, cache management, and device memory checks. No large model should download automatically.
 6. Do not claim parity until realtime capture, structured OCR, engine selection, language configuration, TTS handoff, and persistence have been implemented and tested.
+
+
+## 22. Video Editor — project, timeline, overlays, audio and export contract (2026-12-16)
+
+Sources inspected:
+- `resources/smali/l6/l.smali` — main Video Editor Compose screen (large obfuscated composable).
+- `resources/smali/la/q3.smali` — shared ViewModel and editor actions/state.
+- `resources/smali/la/a2.smali`, `la/s1.smali`, `la/g1.smali`, `la/t0.smali`, `la/e0.smali`, `la/o0.smali` — editor UI callbacks, state and action wrappers.
+- Existing ViewModel call-site analysis and media helpers recorded in sections 14–15.
+
+### Verified editor workflow and project data
+
+- The editor starts from video selection/import; the selected Android content URI is copied into app cache as an imported video file. MIME/display name are read, and accepted container extensions include MP4, 3GP, WebM, MKV and MOV.
+- The UI has a create-new-project confirmation with create/cancel actions, video preview/editor state, export action, and progress/preparation/cleanup states.
+- Export quality choices observed: 4K, 2K, 1080P, 720P and 480P. The UI can warn about resolution and long-video constraints before export.
+- The ViewModel coordinates video rendering through a render manager and exposes editor state/actions. The recovered class names are obfuscated; callback wrappers alone do not establish every control's meaning, so unverified callback-to-button mappings are intentionally not guessed.
+- Text overlay project fields observed: id, text, startTimeMs, endTimeMs, left, top, right, bottom, canvasWidth, canvasHeight, opacity, fontPath, fontName, textColorHex, fontSizeScale, outlineColorHex, outlineWidthDp, backgroundColorHex, backgroundOpacity and isTitle.
+- Image/logo overlay fields observed: id, imagePath, startTimeMs, endTimeMs, left, top, right, bottom, canvasWidth, canvasHeight, opacity and blurRadius.
+- Audio track fields observed: id, name, filePath, startTimeMs, endTimeMs, audioStartOffsetMs, volume, fadeInMs and fadeOutMs.
+- Overlay position update actions change coordinates and opacity. This confirms a time-based layer model rather than a single flattened text/logo burn-in control.
+
+### Audio processing and integrated tools
+
+- Audio filters already identified in the ViewModel/helper analysis include chipmunk/monster pitch processing (sample-rate/atempo), telephone band-pass, robot (apulsator/chorus), echo (aecho), normalization (dynaudnorm) and compression (acompressor).
+- The editor integrates subtitle translation, batch processing, stop translation, missing-line scan/retry and punctuation normalization.
+- Editor TTS integrations include system/device voices, Piper Offline, Kokoro Offline Vietnamese, VieNeu Turbo Offline, VieNeu Nano Offline, Edge TTS Online, TikTok TTS Online and CapCut TTS Online. TikTok path requires a configured session ID; it must not be exposed as a public frontend secret.
+- The editor also exposes font selection/management and image/logo overlays. The exact full font catalog, all filter parameter ranges, codec matrix and every timeline gesture have not yet been confirmed.
+
+### Current Web comparison and actual gap
+
+The existing Web editor is not a faithful implementation of this project model. A UI that only selects a video, shows a preview or exports a basic file is not parity. The Web port must preserve, at minimum:
+1. Project lifecycle and selected source video.
+2. Multi-layer timeline with text, image/logo and audio tracks, each with start/end times.
+3. Overlay positioning, scaling/opacity, font styling, outline/background and blur.
+4. Audio track offset, volume and fade-in/fade-out.
+5. The actual audio effects and translation/TTS workflows, not inert controls.
+6. Quality selection, render progress, cancellation/error handling and a playable exported result.
+
+### Platform and implementation constraints
+
+- Android uses app-private cache, native media APIs and an FFmpegKit integration. A static GitHub Pages page cannot call those Android APIs or access arbitrary local paths.
+- Browser implementation needs a real media pipeline (for example, a browser-compatible FFmpeg/WASM build or WebCodecs where supported), browser file handles/object URLs, and explicit memory/storage checks. This is not a drop-in reuse of the Android renderer.
+- High-resolution/long-video exports can exhaust mobile browser memory; the Web app must validate source dimensions/duration, show compatibility limits, and avoid promising 4K/2K until tested on target devices.
+- Browser backgrounding/closing may interrupt processing; progress and cancellation must reflect actual worker/render state, not simulated percentages.
+- No complete render command/codec settings or end-to-end exported file was validated in this audit. Do not claim identical output quality or feature parity yet.
+
+### Implementation order
+
+1. Rebuild the project data model and save/restore project state.
+2. Implement a real preview plus timeline and editable text/image/audio tracks.
+3. Add audio track timing/volume/fades and verified effects.
+4. Connect subtitle translation and the same TTS engine adapters used by the standalone TTS screen.
+5. Implement real render/export with capability checks and progress.
+6. Compare output against Android using the same input clip and settings before declaring 1:1 parity.
+
+This section records verified source contracts and known unknowns. It does not claim that the current Web editor has been upgraded or that export parity has been achieved.
