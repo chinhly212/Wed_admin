@@ -409,3 +409,49 @@ Các engine được đăng ký trong ViewModel gồm System TTS, Huawei TTS, vi
 - Cần test export video cùng overlay, audio effect, độ phân giải và thời lượng; chỉ có trim/merge chưa đủ.
 - Cần phân biệt rõ engine dịch/TTS theo tên và loại online/offline; không tự động fallback sang engine khác mà không báo người dùng.
 - Chưa xác minh được browser có thể chạy các model offline nguyên bản. Những engine/model chưa chạy được trong browser phải được đánh dấu chưa tương đương hoặc cần backend phù hợp.
+
+## 16. Truy vết destination Tải Video Đa Nền Tảng (2026-12-16)
+
+### 16.1. Entry và dữ liệu giao diện
+
+- Route video_download được gắn với composable o6/cg.c.
+- Composable nhận các dữ liệu/callback có tên rõ trong Smali: downloadStatus, downloadedFileUris, onDownloadClick, onDownloadAllClick; một component con còn nhận onDownload.
+- UI có tiêu đề “Tải Video Đa Nền Tảng” và dòng ghi nguồn dịch vụ “Dịch vụ được cung cấp bởi ...”; tên provider đầy đủ cần truy tiếp từ phần cấu hình/remote endpoint, không suy đoán từ nhãn GenDownload.
+
+### 16.2. Trạng thái và thông tin tải
+
+Các chuỗi UI được xác nhận:
+
+- “Bắt đầu tải...”
+- “Đang chuẩn bị...”
+- “Đang tải:”
+- “Tải:”
+- “Dung lượng:”
+- “Lỗi”
+- “xong”
+- “thành công”
+- Có hiển thị phần trăm, kích thước MB, nhãn chất lượng “Chất lượng thường” và định dạng MP4.
+
+Như vậy màn này có nhiều trạng thái tiến trình và dung lượng, không chỉ một nút tải. Web cần giữ trạng thái theo từng tác vụ, tiến trình, kết quả lỗi/thành công, chất lượng/định dạng và danh sách file đã tải.
+
+### 16.3. Tải từng mục và tải tất cả
+
+Tên callback onDownloadClick và onDownloadAllClick được truyền vào composable. Đây là bằng chứng trực tiếp về hai hành động riêng: tải từng mục và tải tất cả. downloadedFileUris là dữ liệu danh sách URI file đã tải; cần giữ khả năng truy cập/mở file sau khi tải.
+
+### 16.4. Những gì chưa xác minh
+
+- Chưa xác định danh sách nền tảng được hỗ trợ từ màn này.
+- Chưa đọc hết model dữ liệu và repository xử lý URL, chất lượng, tiến trình, retry và lỗi.
+- Chưa xác minh provider/backend thực tế, xác thực, quota hoặc chính sách lưu trữ.
+- Chưa có bằng chứng web hiện tại dùng cùng API/provider hay output tương đương.
+
+### 16.5. Checklist parity cho Web
+
+1. Nhận URL đầu vào và xác thực URL/nguồn hợp lệ.
+2. Lấy danh sách lựa chọn chất lượng/định dạng từ cùng backend gốc.
+3. Hỗ trợ tải từng mục và tải tất cả.
+4. Hiển thị trạng thái bắt đầu, chuẩn bị, đang tải, phần trăm, dung lượng, lỗi và thành công.
+5. Giữ danh sách file đã tải và hành động mở/lưu file trên thiết bị.
+6. Kiểm thử nhiều tác vụ đồng thời/tuần tự theo hành vi gốc sau khi đọc repository; không tự tạo danh sách nền tảng hoặc endpoint.
+
+Lượt này chỉ ghi nhận contract UI đã tìm thấy; chưa thay đổi frontend hoặc backend tải video.
