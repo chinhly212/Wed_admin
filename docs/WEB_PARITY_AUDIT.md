@@ -583,3 +583,87 @@ Không nối thẳng frontend bằng một đoạn fetch chưa kiểm thử. And
 5. Nếu chưa có backend deploy được, giữ thông báo rõ ràng thay vì tạo nút giả hoặc giả lập kết quả.
 
 Không có frontend/backend runtime nào được sửa trong lượt này; đây là đối chiếu có căn cứ giữa source Android và Web hiện tại.
+
+## 19. Truy vết màn hình Text To Speech và model/voice (2026-12-16)
+
+### 19.1. UI và lựa chọn engine
+
+Destination Text To Speech dùng composable `n6/z9.a`. UI có các vùng:
+- Chọn engine (nhãn “ENGINE”).
+- Chọn ngôn ngữ (“NGÔN NGỮ”).
+- Chọn giọng đọc (“GIỌNG ĐỌC”).
+- Chọn/tải gói model, cập nhật gói giọng.
+- Nghe thử, quản lý file audio và xóa audio.
+- Quản lý voice clone, chọn audio đầu vào và xóa voice clone.
+
+Các engine đăng ký trong ViewModel `la/q3`:
+- System TTS.
+- Huawei TTS, vivo TTS, Samsung TTS, Xiaomi TTS, Google TTS.
+- Piper TTS (Offline).
+- Kokoro TTS (Offline Vi).
+- VieNeu-TTS-v3-Turbo (Offline).
+- VieNeu-TTS-v3-Nano (Offline).
+- Edge TTS (Online).
+- TikTok TTS (Online).
+- CapCut TTS (Online).
+
+Lưu ý: engine hệ thống phụ thuộc engine được cài trên Android; không đồng nhất với các model ONNX riêng. TikTok và CapCut có luồng online riêng. TikTok yêu cầu session ID/cookie cấu hình; nếu thiếu, app hiển thị lỗi hướng dẫn cài đặt. CapCut có giá trị voice mặc định trong code khi trường voice trống.
+
+### 19.2. VieNeu Turbo model contract
+
+- Model manager tải `https://huggingface.co/datasets/hongtuyen/vTranslate/resolve/main/vieneu_v3_turbo_int8.zip`.
+- Gói model chính được giải nén vào thư mục `vieneu_models`.
+- Các file cần có bao gồm `vieneu_v3_heads.npz`, `voices_v3_turbo.json`, `vieneu_prefill.onnx`, `vieneu_decode_step.onnx`, `vieneu_acoustic_cached.onnx`, `moss_audio_tokenizer_decode_full.onnx`, `moss_audio_tokenizer_encode.onnx`, `moss_audio_tokenizer_encode.data`, `speaker_encoder.onnx`.
+- Có luồng download, progress callback, import từ ZIP, unzip, kiểm tra đủ file, kiểm tra model đã tải và xóa model.
+- Engine VieNeuTtsEngine dùng ONNX Runtime, có CPU session và NNAPI fallback trên Android; có initialize/release, synthesizeToWav và ghi WAV ra file.
+
+### 19.3. Voice catalog và voice cloning
+
+- Catalog đọc `voices_v3_turbo.json`, có default voice và danh sách display voice names.
+- Voice người dùng được lưu trong `user_voices_v3_turbo.json`; hỗ trợ load, save, get voice và delete cloned voice.
+- Cloner nhận URI audio từ thiết bị, đọc WAV PCM mono/stereo, trích speaker embedding và acoustic codes bằng ONNX Runtime, sau đó lưu voice vào catalog.
+- UI có các trạng thái tải model clone, trích xuất voice clone, chuẩn bị giọng thử; hỗ trợ xác nhận xóa audio/voice.
+- Model cloning được tải riêng từ Hugging Face: `vieneu_v3_turbo_cloning.zip`.
+
+### 19.4. VieNeu Nano
+
+UI có luồng riêng tải/cập nhật gói VieNeu-TTS-v3-Nano. Chuỗi mô tả trong app nêu 11 giọng đọc tiếng Việt 24 kHz, dung lượng khoảng 250 MB; Turbo nêu 23 giọng 48 kHz Hi-Fi, khoảng 147 MB. Đây là mô tả package trong UI gốc, không phải phép đo tải thực tế hiện tại.
+
+### 19.5. Tạo audio và điều khiển
+
+- ViewModel có lựa chọn engine, voice, hai tham số float được truyền vào setter `F1(engine, voice, ...)`, cùng action chọn voice.
+- Action tạo audio có nhánh xử lý riêng cho TikTok, CapCut, Piper, Kokoro, VieNeu Nano và VieNeu Turbo; output có file WAV và trạng thái tiến trình.
+- TikTok đọc session ID từ cấu hình; thiếu session ID sẽ dừng tác vụ và báo cần cấu hình.
+- UI quản lý audio đã tạo, xác nhận xóa và quản lý danh sách voice clone.
+
+### 19.6. Subtitle pipeline — bằng chứng đã có
+
+ViewModel `la/q3` được inject `txtToSrtConverter` và `subtitleMerger`; ngoài ra có các thao tác retry dòng dịch lỗi, chuẩn hóa dấu câu, kiểm tra dòng còn thiếu và batch translate. Có tối ưu tốc độ đọc bản dịch cho TTS. Chưa truy ra đầy đủ implementation của converter/merger từ bản phục hồi nên chưa ghi các định dạng đầu vào/đầu ra nâng cao ngoài những gì UI/source đã chứng minh.
+
+### 19.7. So sánh Web hiện tại
+
+Màn `voice` trong `web/index.html` chỉ có textarea, danh sách voice có sẵn từ browser `speechSynthesis`, nút nghe thử và dừng. Nó không có:
+- engine selector tương ứng 11 nhóm engine Android;
+- lựa chọn language/voice theo catalog ứng dụng;
+- quản lý/tải/import/xóa model;
+- VieNeu Turbo/Nano ONNX runtime;
+- Piper/Kokoro model managers;
+- voice cloning từ audio và quản lý cloned voices;
+- TikTok/CapCut/Edge online engine;
+- tham số đọc/giọng và file audio library với tiến trình tạo;
+- kiểm soát lỗi cấu hình riêng cho từng engine.
+
+Web hiện tại vì thế chỉ là TTS browser fallback, chưa phải port TTS Android.
+
+### 19.8. Kết luận triển khai Web
+
+1. Tách TTS engine adapter theo đúng nhóm: browser/system, online provider và model offline.
+2. Không tải tự động gói 147–250 MB; chỉ tải khi người dùng chọn engine/model và đồng ý.
+3. Kiểm tra khả năng chạy ONNX Runtime Web/WASM/WebGPU và model compatibility trước khi cam kết port Turbo/Nano; không thể bê nguyên Android NNAPI implementation vào browser.
+4. Voice cloning cần pipeline audio preprocessing + speaker embedding + acoustic codes + persistent catalog; không thể mô phỏng bằng cách đổi tên browser voice.
+5. Online TikTok/CapCut/Edge cần endpoint/service tương ứng, xác thực và CORS; không để session/cookie bí mật trong JavaScript frontend.
+6. UI cần hiển thị rõ engine unavailable, model missing, download progress, initialize, synthesizing, ready, error và cancel.
+7. Xuất audio thực tế và quản lý file tải về; so sánh WAV/format/voice với Android.
+8. Giữ SpeechSynthesis như engine fallback có nhãn rõ, không dùng làm bằng chứng parity.
+
+Lượt này cập nhật kiểm kê TTS/subtitle; chưa sửa frontend hoặc tải model lớn.
