@@ -358,3 +358,54 @@ ViewModel la/q3 cũng có helper liên quan media như copy URI vào cache, lấ
 8. Kiểm thử output trên trình duyệt và so sánh với Android; ghi rõ khác biệt do codec/quyền/API browser.
 
 Lượt này chỉ cập nhật hồ sơ kiểm kê kỹ thuật; chưa sửa frontend Web. Không xem việc có các nhãn/điều khiển nêu trên là bằng chứng chức năng Web đã tương đương.
+
+## 15. Xác minh thêm dữ liệu project, overlay, audio và engine trong Editor (2026-12-16)
+
+### 15.1. Nạp video và cache
+
+- ViewModel có log rõ tên lớp VideoEditorViewModel và hàm nạp video loadVideo; nhận Context, URI và cờ bypassWarning.
+- Hàm copyUriToCache đọc MIME type và DISPLAY_NAME từ ContentResolver, nhận dạng MP4, 3GP, WebM, MKV và MOV; tạo file cache tạm imported_video_... và kiểm tra file sau khi copy.
+- Có thao tác dọn các file cache video cũ. Do đó Web cần xử lý quyền chọn file, MIME/đuôi file, metadata, cache tạm, lỗi đọc và dọn dẹp; không chỉ giữ URL blob tạm rồi mất project khi tải lại trang.
+
+### 15.2. Dữ liệu overlay được serialize
+
+Các chuỗi key đọc trực tiếp từ ViewModel cho thấy dữ liệu layer/project có cấu trúc:
+
+- Text overlay: id, text, startTimeMs, endTimeMs, left, top, right, bottom, canvasWidth, canvasHeight, opacity, fontPath, fontName, textColorHex, fontSizeScale, outlineColorHex, outlineWidthDp, backgroundColorHex, backgroundOpacity, isTitle.
+- Logo/image overlay: id, imagePath, startTimeMs, endTimeMs, left, top, right, bottom, canvasWidth, canvasHeight, opacity, blurRadius.
+- Audio track: id, name, filePath, startTimeMs, endTimeMs, audioStartOffsetMs, volume, fadeInMs, fadeOutMs.
+
+Đây là bằng chứng về các thuộc tính dữ liệu cần giữ khi lưu/nạp project. Không được bỏ các mốc thời gian hoặc canvas coordinates khi chuyển sang schema Web. Cần xác minh thêm thứ tự layer, đơn vị tọa độ và quy tắc tương thích version trước khi chốt schema.
+
+### 15.3. Cập nhật vị trí overlay
+
+- Hàm updateTextOverlayPosition log id, coordinates, canvas dimensions, opacity, text, textColor và fontSizeScale.
+- Hàm updateLogoOverlayPosition log id, coordinates, canvas dimensions và opacity.
+- Điều này xác nhận overlay có thể được chỉnh vị trí/kích thước tương đối theo canvas và opacity; không chỉ là hình/chữ tĩnh dán lên video.
+
+### 15.4. Audio effects
+
+ViewModel có hàm applyAudioFilters với các tham số effect, normalizer, compressor và srcPath. Các chuỗi filter được tìm thấy gồm:
+- Chipmunk/Monster: thay đổi sample rate và atempo.
+- Telephone: bandpass.
+- Robot: apulsator và chorus.
+- Echo: aecho.
+- Chuẩn hóa âm lượng: dynaudnorm.
+- Compressor: acompressor.
+
+Đây là pipeline hiệu ứng âm thanh thực tế; Web cần tái tạo bằng Web Audio API hoặc renderer tương thích và kiểm tra output, không chỉ cung cấp thanh volume.
+
+### 15.5. Engine dịch và xử lý subtitle
+
+ViewModel có các engine được gọi tên trực tiếp: Gemini Web, DeepSeek Web, Gemini API. Có luồng batch translation, tối ưu tốc độ đọc bản dịch cho TTS, kiểm tra dòng còn thiếu, tự động quét/dịch lại, và chuẩn hóa dấu câu. Các chuỗi log ghi nhận số dòng dịch thành công/thất bại và số dòng còn sót.
+
+### 15.6. Engine TTS và cấu hình
+
+Các engine được đăng ký trong ViewModel gồm System TTS, Huawei TTS, vivo TTS, Samsung TTS, Xiaomi TTS, Google TTS, Piper Offline, Kokoro Offline Vi, VieNeu Turbo Offline, VieNeu Nano Offline, Edge TTS Online, TikTok TTS Online và CapCut TTS Online. TikTok TTS đọc session ID từ cấu hình; CapCut và TikTok là luồng online riêng, không phải engine offline.
+
+### 15.7. Tác động tới Web parity
+
+- Project Web cần lưu được video source/cache reference, overlay text/image, audio track và mốc timeline.
+- Cần test export video cùng overlay, audio effect, độ phân giải và thời lượng; chỉ có trim/merge chưa đủ.
+- Cần phân biệt rõ engine dịch/TTS theo tên và loại online/offline; không tự động fallback sang engine khác mà không báo người dùng.
+- Chưa xác minh được browser có thể chạy các model offline nguyên bản. Những engine/model chưa chạy được trong browser phải được đánh dấu chưa tương đương hoặc cần backend phù hợp.
