@@ -455,3 +455,91 @@ Tên callback onDownloadClick và onDownloadAllClick được truyền vào comp
 6. Kiểm thử nhiều tác vụ đồng thời/tuần tự theo hành vi gốc sau khi đọc repository; không tự tạo danh sách nền tảng hoặc endpoint.
 
 Lượt này chỉ ghi nhận contract UI đã tìm thấy; chưa thay đổi frontend hoặc backend tải video.
+
+## 17. Backend tải video GenDownload — xác minh từ request và model (2026-12-16)
+
+### 17.1. Service và API gốc
+
+ViewModel màn tải video `ka/i` được khởi tạo với:
+- `ga/g`: repository HTTP, dùng OkHttpClient và Kotlin serialization.
+- `a9/h`: VideoDownloaderHelper để tải file về thiết bị.
+- `fa/s2`: DataStoreManager.
+
+Repository `ga/g` gọi trực tiếp host `https://gendownload.com`:
+- `POST https://gendownload.com/api/extract`: body JSON chỉ chứa `url` (được tạo sau bước chuẩn hóa URL).
+- `POST https://gendownload.com/api/channel`: body JSON gồm `url`, `limit` và `filter: "all"`.
+- Hai request đặt User-Agent kiểu Chrome desktop, Referer `https://gendownload.com/`, Origin `https://gendownload.com`, Accept `application/json, text/plain, */*`, Content-Type JSON.
+- Response HTTP không thành công được đọc trường `error` nếu có; nếu không thì trả lỗi máy chủ kèm HTTP status. Response thành công được parse bằng Kotlin serialization.
+
+### 17.2. Chuẩn hóa URL
+
+- `ka/i.e(String)` tìm URL HTTP/HTTPS trong chuỗi đầu vào bằng regex.
+- Repository `ga/g` gọi helper chuẩn hóa/kiểm tra URL trước khi gửi request.
+- `ga/f` có xử lý các short-link/domain gồm fb.watch, t.co, b23.tv, vt.tiktok.com, v.douyin.com và youtu.be; thực hiện kiểm tra/chuyển hướng HTTP HEAD/GET để lấy URL phù hợp.
+- Khi response extract trả format URL dạng đường dẫn tương đối, app ghép với origin `https://gendownload.com`; URL đã có http/https được giữ nguyên.
+
+### 17.3. Schema response đã xác minh qua serializer
+
+**VideoExtractResponse** có các field JSON:
+- `title`
+- `thumbnail`
+- `duration`
+- `source`
+- `author`
+- `views`
+- `likes`
+- `isChannel`
+- `formats`
+
+**VideoFormat** có:
+- `label`
+- `type`
+- `ext`
+- `filesize`
+- `url`
+
+**ChannelResponse** có:
+- `source`
+- `count`
+- `items`
+
+**ChannelItem** có:
+- `url`
+- `title`
+- `thumbnail`
+
+Các field trên được xác nhận từ Kotlin serialization descriptors trong Smali, không phải phỏng đoán từ nhãn UI.
+
+### 17.4. Luồng channel và playlist
+
+- Khi lỗi trích xuất có liên quan channel/playlist hoặc URL có dạng `/channel/`, `/playlist`, hoặc chứa `@`, ViewModel chuyển sang luồng lấy danh sách channel.
+- Request channel dùng `limit=50` ở call site đã truy vết và `filter=all`.
+- UI hỗ trợ callback tải từng mục và tải tất cả.
+- Khi trích xuất thành công video thông thường, app chọn một format có type `audio` để tải; nếu không có thì chọn format đầu tiên. Tên file lấy từ title, làm sạch ký tự không hợp lệ, giới hạn độ dài và ghép timestamp cùng extension.
+
+### 17.5. Tải file và xử lý sau tải
+
+- `a9/h.e(url, fileName)` trả Flow cho luồng tải file; UI nhận trạng thái qua StateFlow/Flow và hiển thị phần trăm/dung lượng/trạng thái.
+- VideoDownloaderHelper dùng thư mục tạm `download_temp`, kiểm tra metadata trước và sau remux.
+- Có lệnh FFmpeg remux với `-c copy -movflags +faststart`; nếu remux không thành công thì giữ file gốc.
+- Sau tải, app quét MediaScanner và có xử lý URI/path Android để hiển thị hoặc lưu file.
+
+### 17.6. Giới hạn khi port sang Web
+
+- Đây là API bên thứ ba GenDownload, không phải backend riêng của Contra.
+- Android gửi header Origin/Referer/User-Agent qua OkHttp. Trình duyệt không cho JavaScript tự đặt một số header như Origin/Referer/User-Agent; request còn phụ thuộc CORS của máy chủ. Vì vậy không được chép nguyên request vào frontend rồi tuyên bố sẽ chạy trên Pages.
+- Cần kiểm tra CORS thực tế và điều khoản/quyền sử dụng service. Nếu browser bị chặn, cần một proxy/backend do dự án kiểm soát, giữ nguyên schema và không lộ secret; không được tự dựng API giả.
+- Download file lớn trên browser cần xử lý giới hạn bộ nhớ, streaming, quyền lưu file và khác biệt remux/codec. Web không có Android MediaScanner hoặc quyền lưu file nền.
+- Chưa kiểm thử request trực tiếp tới service trong môi trường trình duyệt và chưa xác nhận API còn hoạt động ổn định tại thời điểm port.
+
+### 17.7. Contract triển khai tương thích
+
+1. URL input → chuẩn hóa/redirect short-link.
+2. Gọi extract → parse metadata + formats.
+3. Nếu là channel/playlist → gọi channel với limit 50/filter all → danh sách thumbnail/title/url.
+4. Cho tải từng video hoặc tải tất cả; chọn format theo đúng logic Android, đồng thời hiển thị format người dùng chọn nếu UI gốc cho phép.
+5. Tải file theo stream/progress → đặt tên an toàn → lưu xuống thiết bị → giữ trạng thái từng tác vụ.
+6. Xử lý lỗi HTTP/API, CORS, URL format tương đối, remux và file gốc fallback.
+7. Chỉ đánh dấu parity khi test được trên trình duyệt thật và so sánh output với Android.
+
+Lượt này chỉ xác minh contract backend từ mã Android và cập nhật audit; chưa thay đổi frontend Web, chưa gọi API bên thứ ba và chưa xác nhận CORS/runtime.
