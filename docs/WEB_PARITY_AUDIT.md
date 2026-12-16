@@ -235,3 +235,30 @@ Các chuỗi xử lý trong ViewModel còn xác nhận các thao tác: chọn/nh
 ### 11.5. Phạm vi còn thiếu
 
 Các class Compose đã bị R8 làm rối tên và chưa đủ symbol rõ nghĩa để liệt kê chính xác mọi destination/tab. Bảng trên xác nhận nhóm chức năng và backend/state holder; chưa phải bằng chứng rằng từng màn hình Web đã được port. Cần tiếp tục truy các composable được gọi từ `la/q3`, các navigation destinations và screen entry points, sau đó mới bắt đầu sửa frontend theo thứ tự từng chức năng.
+
+
+## 12. Xác minh thanh điều hướng chính Android (2026-12-16)
+
+### 12.1. Đã xác minh chính xác 3 mục điều hướng dưới
+
+Smali `ya/i` khởi tạo danh sách `BottomNavItem` gồm đúng 3 mục, theo thứ tự:
+
+1. `HOME` → route `home` → icon `Filled.Home`.
+2. `EDITOR` → route `video_editor` → icon `Filled.VideoLibrary`.
+3. `CONFIG` → route `settings` → icon `Filled.Settings`.
+
+Các route được khai báo trong `ya/g`; model item nằm trong `ya/d` (screen, icon, label). Đây là bằng chứng trực tiếp từ danh sách item được tạo bằng `filled-new-array`, không phải suy luận từ tên file.
+
+### 12.2. Navigation host
+
+Composable `o6/gb.a(navController, ...)` nhận NavController và đọc danh sách `ya/i.a`; đây là phần điều hướng gắn với 3 mục trên. `o6/tc` cung cấp icon thư viện video cho mục EDITOR. Root `o6/fb` truyền trạng thái tài khoản, memberCode, beta welcome, remote-config flags và update state vào lớp nội dung.
+
+### 12.3. Hệ quả trực tiếp cho Web parity
+
+- Web phải có 3 mục điều hướng chính tương ứng HOME / EDITOR / CONFIG, giữ đúng thứ tự và route tương ứng.
+- Không tự thêm tab độc lập chỉ vì thấy một ViewModel hoặc service trong mã nguồn. Bubble dịch màn hình, OCR, phụ đề, TTS và các công cụ khác cần được đặt đúng nơi sau khi truy vết nội dung Home/Editor/Settings; chưa có bằng chứng rằng chúng là mục bottom-nav riêng.
+- Yêu cầu giao diện mới của người dùng áp dụng cho Web: thanh điều hướng lơ lửng, bo góc và phong cách Liquid Glass. Đây là thay đổi trình bày; không thay đổi danh sách chức năng gốc.
+
+### 12.4. Những phần chưa xác định
+
+Ba route đã xác minh, nhưng chưa truy ngược được toàn bộ destination composables và nội dung từng trang Home, Editor, Config. Cần tiếp tục đọc NavHost và các destination lambda được gắn với route; sau đó lập checklist chi tiết theo từng trang trước khi chỉnh frontend.
