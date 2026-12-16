@@ -678,3 +678,61 @@ Lượt này cập nhật kiểm kê TTS/subtitle; chưa sửa frontend hoặc t
 - Màn Biên tập và Cài đặt giữ tab riêng.
 
 Phạm vi sửa chỉ ở Web; không sửa giao diện Android gốc. Đây là đồng bộ cấu trúc điều hướng, không có nghĩa nội dung chức năng Editor đã đạt parity. Chưa chạy kiểm thử trình duyệt/Pages trong lượt này.
+
+
+## 19. Text To Speech (TTS), model packages and voice cloning — verified source contract
+
+Source files inspected:
+- `resources/smali/n6/z9.smali` — Android TTS screen and user-facing model/voice actions.
+- `java/sources/com/tieuhongtuyen/vtranslate/core/tts/vieneu/VieNeuModelManager.java`
+- `java/sources/com/tieuhongtuyen/vtranslate/core/tts/vieneu/VieNeuVoiceCatalog.java`
+- `java/sources/com/tieuhongtuyen/vtranslate/core/tts/vieneu/VieNeuVoice.java`
+- `java/sources/com/tieuhongtuyen/vtranslate/core/tts/vieneu/clone/VieNeuVoiceCloner.java`
+
+### Android TTS engines visible in the app
+The TTS screen exposes at least these engine choices:
+- VieNeu-TTS
+- VieNeu-TTS-Nano
+- Kokoro TTS
+- Piper TTS
+
+The wider editor/TTS integration also has system/device voices and online engines (Edge TTS, TikTok TTS and CapCut TTS) as previously recorded in section 15. These are distinct execution paths; a Web Speech API voice is not a substitute for the offline engines.
+
+### VieNeu Turbo package
+- Default package URL: `https://huggingface.co/datasets/hongtuyen/vTranslate/resolve/main/vieneu_v3_turbo_int8.zip`
+- Package filename: `vieneu_v3_turbo_int8.zip`
+- Required files validated by Android: `vieneu_prefill.onnx`, `vieneu_decode_step.onnx`, `vieneu_acoustic_cached.onnx`, `moss_audio_tokenizer_decode_full.onnx`, `vieneu_v3_heads.npz`, `voices_v3_turbo.json`.
+- Screen copy states 23 Vietnamese voices, 48 kHz Hi-Fi, approximately 147 MB.
+- Model manager downloads asynchronously with progress callback, imports from a user-selected ZIP, checks required files, exposes local file paths, and can delete the model directory.
+
+### VieNeu Nano package
+- Screen copy states 11 Vietnamese voices, 24 kHz, approximately 250 MB.
+- The screen offers update/download actions for the Nano offline package.
+- Exact Nano archive URL and required-file list were not confirmed in the inspected source excerpt; do not reuse Turbo's URL for Nano.
+
+### Voice cloning
+- Separate cloning archive: `https://huggingface.co/datasets/hongtuyen/vTranslate/resolve/main/vieneu_v3_turbo_cloning.zip`.
+- Required cloning files: `speaker_encoder.onnx`, `moss_audio_tokenizer_encode.onnx`, `moss_audio_tokenizer_encode.data`.
+- Clone implementation uses ONNX Runtime, extracts speaker embeddings and acoustic reference codes from an audio file, then stores the resulting voice in the voice catalog.
+- Maximum source audio duration enforced by the cloner: 10 seconds.
+- Voice catalog supports listing, lookup by name/display name, save cloned voice, delete cloned voice, clear and default voice selection. Default voice is `Ngọc Huyền`; built-in fallback catalog contains 23 named Vietnamese voices.
+- Android UI includes explicit model download, progress, selecting an audio file, clone extraction progress, and delete confirmations for cloned voices.
+
+### Web parity gap
+Current `web/index.html` TTS screen only uses `speechSynthesis` and the browser's available voices. It does not expose engine selection, model download/import/delete, model readiness, progress, offline inference, the Vietnamese voice catalog, clone-model download, audio-file cloning, cloned-voice management, or audio export matching Android.
+A browser port would require a compatible inference runtime (likely ONNX Runtime Web/WASM or WebGPU), model asset hosting and a memory/device compatibility strategy. The Android implementation's app-private file storage and native ONNX runtime cannot be called directly from a static GitHub Pages page. Downloading 147–250 MB (plus cloning assets) should be explicit opt-in, not automatic, especially on mobile data/low-storage devices.
+
+## 20. Subtitle generation service — verified source contract and Web gap
+
+Source inspected: `java/sources/com/tieuhongtuyen/vtranslate/core/subtitle/SubtitleForegroundService.java`.
+
+- Android runs subtitle processing in a foreground service, with persistent notification/progress updates and a completion broadcast (`com.tieuhongtuyen.vtranslate.SUBTITLE_DONE`).
+- The service uses the app's `OcrEngine` and coroutine-based processing. Its source contains stages for subtitle filtering/post-processing, including a Gemma 4 offline path using the local file `gemma4_4b_v09_obfus_fix_all_modalities_thinking.litertlm`, and emits progress messages such as filtering with Gemma4.
+- The service writes generated output to a file in the app's external Downloads directory and signals completion to the app.
+- This is not equivalent to merely importing/editing an SRT/VTT file in a browser. Browser background execution, persistent notifications, app-owned downloads and native OCR/LLM model execution differ materially.
+- Exact full subtitle pipeline, model download/availability path, translation-engine selection and every retry/merge behavior remain incompletely traced; no claims of exact parity are made.
+
+### Current Web comparison
+- Web subtitle screen supports selecting a video, importing SRT/VTT, editing cue timing/text, previewing styled captions, and exporting SRT/VTT.
+- It also contains a Whisper Tiny browser-ASR interface, but this is a different implementation from the Android foreground OCR/subtitle service and its Gemma4 post-processing.
+- Therefore the current Web implementation is a partial substitute, not a 1:1 port of the Android subtitle workflow.
