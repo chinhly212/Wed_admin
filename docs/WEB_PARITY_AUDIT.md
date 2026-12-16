@@ -122,3 +122,34 @@ Danh mục giọng có giọng mặc định `Ngọc Huyền`, fallback voice c�
 - VieNeu: kiểm tra model → tải/import/xóa model → tải riêng cloning model → liệt kê/chọn/clone/xóa voice.
 
 Chưa có thay đổi chức năng ở frontend trong lượt này; các bằng chứng trên được ghi vào hồ sơ parity để việc chuyển đổi sau đó bám đúng hợp đồng Android.
+
+
+## 9. MainActivity, Manifest và giới hạn truy vết Compose (2026-12-16)
+
+### 9.1. Entry point Android đã xác minh
+
+- Package: `com.tieuhongtuyen.vtranslate`.
+- Launcher Activity: `com.tieuhongtuyen.vtranslate.MainActivity`, khóa dọc màn hình, dùng `adjustResize`.
+- MainActivity khởi tạo Compose bằng `setContent` qua lambda `p113ha.C3564c(this, 7)`.
+- Mã phục hồi Java hiện có import symbol này nhưng cây Java không có file `C3564c.java`; do đó chưa thể đọc nội dung composable root trực tiếp từ Java đã phục hồi. Cần dò lớp tương ứng trong smali/dex hoặc metadata Compose trước khi khẳng định danh sách route.
+
+### 9.2. Các capability/permission từ AndroidManifest
+
+Manifest khai báo các capability quan trọng:
+
+- `SYSTEM_ALERT_WINDOW`: cửa sổ/bubble nổi.
+- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PROJECTION`, `FOREGROUND_SERVICE_DATA_SYNC`, `FOREGROUND_SERVICE_SPECIAL_USE`, `FOREGROUND_SERVICE_MEDIA_PROCESSING`: tác vụ nền tương ứng.
+- `READ_MEDIA_VIDEO` và quyền lưu trữ đời Android cũ: truy cập media.
+- `RECORD_AUDIO`: thu âm.
+- `POST_NOTIFICATIONS`: thông báo.
+- `INTERNET`, `ACCESS_NETWORK_STATE`, `WAKE_LOCK`.
+- Tích hợp ML Kit Text Recognition, Language ID, Translation; Firebase Analytics, Remote Config, App Check và Realtime Database; đồng thời khai báo Google TTS và app MiCTS trong queries.
+
+### 9.3. Hai luồng Android riêng biệt đã xác nhận
+
+- `BubbleService`: chia sẻ/chụp màn hình qua MediaProjection, ImageReader và VirtualDisplay; không đồng nhất với một overlay UI thông thường.
+- `SubtitleForegroundService`: service foreground riêng với subtype `Subtitle OCR extraction`; cần giữ rõ luồng trích xuất OCR phụ đề nền.
+
+### 9.4. Giới hạn và bước cần làm trước khi port root UI
+
+Hiện chưa đủ bằng chứng để dựng lại toàn bộ màn hình từ MainActivity vì lambda Compose root chưa được giải mã. Không được tự suy ra Home, tab hoặc route chỉ từ tên các module. Việc tiếp theo phải trích xuất/đọc smali của lớp `p113ha.C3564c` (hoặc lớp synthetic tương ứng) và lần theo các composable được gọi; sau đó lập bảng route → state holder/ViewModel → use case/repository → chức năng. Cho tới khi có bảng đó, Web vẫn chưa đạt parity và không nên tuyên bố hoàn thành.
