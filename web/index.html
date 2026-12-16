@@ -58,7 +58,7 @@
 </section>
 
 <section id="editor" class="screen">
- <div class="section-title">Biên tập video</div><div class="glass panel"><div class="eyebrow">Video editor</div><h2>Cắt một đoạn video</h2><p class="muted">Chọn video từ điện thoại, đặt thời điểm bắt đầu/kết thúc rồi xuất đoạn đã cắt. Video được xử lý ngay trong trình duyệt.</p><label class="filebox">Chọn video<input id="editVideo" type="file" accept="video/*"></label><video id="videoPreview" controls playsinline class="hidden" style="width:100%;border-radius:16px;margin-top:14px;background:#050812"></video>
+ <div class="section-title">Biên tập video</div><div class="glass panel"><div class="eyebrow">Video editor</div><h2>Cắt một đoạn video</h2><p class="muted">Chọn video từ điện thoại, đặt thời điểm bắt đầu/kết thúc rồi xuất đoạn đã cắt. Video được xử lý ngay trong trình duyệt.</p><label class="filebox">Chọn video<input id="editVideo" type="file" accept="video/*"></label><div id="editorStage" style="position:relative;margin-top:14px"><video id="videoPreview" controls playsinline class="hidden" style="width:100%;border-radius:16px;background:#050812"></video><div id="editorTextPreview" style="position:absolute;left:5%;right:5%;bottom:14%;text-align:center;color:white;font-size:24px;font-weight:800;text-shadow:0 2px 6px #000;pointer-events:none;white-space:pre-wrap"></div></div>
  <div class="glass panel" style="margin-top:14px"><div class="row"><div><div class="eyebrow">Project timeline</div><h3 style="margin:4px 0">Lớp trong dự án</h3></div><span class="tag" id="projectSaveState">Chưa lưu</span></div>
  <p class="muted">Tạo và quản lý các lớp chữ, ảnh/logo và âm thanh theo mốc thời gian. Dữ liệu lớp được lưu trên trình duyệt; video và tệp media cần chọn lại sau khi tải lại trang.</p>
  <label class="field"><span>Tên dự án</span><input id="projectName" value="Dự án chưa đặt tên" maxlength="80"></label>
@@ -68,7 +68,7 @@
  <div class="tool-actions"><button class="secondary" onclick="saveEditorProject()">Lưu dự án</button><button class="secondary" onclick="clearEditorProject()">Xoá lớp</button></div>
  <div id="editorProjectStatus" class="notice">Dự án được lưu cục bộ trên trình duyệt này. Các tệp media không được tải lên máy chủ.</div>
  </div>
- <div id="editorStage" style="position:relative;margin-top:12px"><div id="editorTextPreview" style="position:absolute;left:5%;right:5%;bottom:12%;text-align:center;color:white;font-size:24px;font-weight:800;text-shadow:0 2px 6px #000;pointer-events:none;white-space:pre-wrap"></div></div>
+ 
  <div class="grid two"><label class="field"><span>Bắt đầu (giây)</span><input id="trimStart" type="number" min="0" step="0.1" value="0"></label><label class="field"><span>Kết thúc (giây)</span><input id="trimEnd" type="number" min="0.1" step="0.1" value="10"></label></div>
  <div class="tool-actions"><button class="secondary" onclick="previewTrim()">Xem đoạn đã chọn</button><button class="primary" id="exportTrimBtn" onclick="exportTrimmedVideo()">Cắt và xuất video</button></div>
  <div id="trimStatus" class="notice">Chưa chọn video. Lưu ý: trình duyệt xuất định dạng WebM nếu thiết bị hỗ trợ MediaRecorder; quá trình xuất diễn ra theo thời gian thực.</div>
