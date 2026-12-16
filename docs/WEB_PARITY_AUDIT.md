@@ -99,3 +99,26 @@ Web không được thay phần này bằng SpeechSynthesis của trình duyệt
 - Chưa có danh sách đầy đủ route/screen và quan hệ ViewModel → use case → repository.
 - Các enum bubble trên chỉ xác nhận trạng thái/lệnh, không phải sơ đồ UI hoàn chỉnh.
 - Không thay đổi giao diện/logic web trong lần truy vết này; đây là cập nhật căn cứ kỹ thuật để tránh tiếp tục xây sai chức năng.
+
+
+## 8. Truy vết sâu thêm: Bubble, Paddle OCR và danh mục giọng (2026-12-16)
+
+### 8.1. BubbleService / chia sẻ màn hình Android
+
+Mã `overlay/BubbleService` xác nhận service nhận action `ACTION_PROJECTION_GRANTED`, lấy `MediaProjection` từ `MediaProjectionManager`, tạo `ImageReader` và `VirtualDisplay` tên `ScreenCapture`, sau đó chạy foreground service. Đây là pipeline capture màn hình thực của Android, không phải chỉ một nút nổi trang trí. Bản Web cần thay bằng luồng người dùng chủ động cấp quyền chia sẻ màn hình/tab qua Screen Capture API; trình duyệt không thể tự chụp màn hình liên tục trong nền như Android.
+
+### 8.2. PaddleOcrEngine
+
+Mã `PaddleOcrEngine` có trạng thái `currentFilterRatio`, trạng thái hiệu chỉnh và các luồng riêng `recognize` / `recognizeToBlocks`. `setFilterRatio` cập nhật tỷ lệ lọc; khi reset session, tỷ lệ được đưa về mặc định 0.7. Điều này củng cố yêu cầu phải port pipeline Paddle OCR và hiệu chỉnh vùng, không thể coi Tesseract.js là tương đương.
+
+### 8.3. VieNeuVoiceCatalog
+
+Danh mục giọng có giọng mặc định `Ngọc Huyền`, fallback voice cụ thể theo vùng/giới tính/phong cách, hỗ trợ nạp giọng người dùng từ `user_voices_v3_turbo.json`, liệt kê giọng clone và xóa giọng clone. Có hành động chọn audio để clone giọng. Bản Web phải giữ danh mục, lựa chọn, lưu trữ và xóa giọng clone cùng runtime tương ứng; danh sách giọng của SpeechSynthesis không thay thế được.
+
+### 8.4. Hạng mục parity cần có test riêng
+
+- Bubble: xin quyền chia sẻ màn hình → nhận frame → crop/realtime → pause/resume/stop → đóng bubble.
+- OCR: khởi tạo engine → nhận dạng text và block → chỉnh filter ratio/calibration → reset/release.
+- VieNeu: kiểm tra model → tải/import/xóa model → tải riêng cloning model → liệt kê/chọn/clone/xóa voice.
+
+Chưa có thay đổi chức năng ở frontend trong lượt này; các bằng chứng trên được ghi vào hồ sơ parity để việc chuyển đổi sau đó bám đúng hợp đồng Android.
