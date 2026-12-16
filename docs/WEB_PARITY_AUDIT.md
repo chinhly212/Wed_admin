@@ -298,3 +298,63 @@ Smali `la/r0.smali` chứa lambda `$this$NavHost` và đăng ký trực tiếp c
 ### 13.4. Trạng thái
 
 Đã xác định được 8 route và composable đích. Chưa hoàn tất kiểm kê mọi điều khiển, trạng thái, API và thao tác con của từng màn; chưa chỉnh sửa `web/index.html` trong commit này. Không được tuyên bố parity hoàn tất cho tới khi checklist chức năng và kiểm thử từng luồng đạt.
+
+## 14. Truy vết sâu màn hình Video Editor (2026-12-16)
+
+### 14.1. Cấu trúc composable và state
+
+- Destination video_editor gọi l6/l.a, một composable lớn (hơn 18.000 dòng Smali sau phục hồi).
+- Composable lấy nhiều StateFlow trực tiếp từ la/q3 — ViewModel chức năng chính — và tạo callback/lambda riêng cho từng vùng giao diện. State được truyền vào nhiều component con như la/a2, la/s1, la/g1, la/t0, la/e0, la/o0.
+- Tên lớp và method đã bị R8 obfuscate, vì vậy không thể gán tên nghiệp vụ chính xác cho mọi component chỉ từ tên symbol. Phần dưới chỉ ghi hành vi có chuỗi UI hoặc lời gọi ViewModel làm bằng chứng.
+
+### 14.2. Các luồng giao diện xác nhận trực tiếp
+
+| Luồng | Dấu vết UI/Smali | Kết luận an toàn |
+|---|---|---|
+| Tạo dự án | Hộp thoại “Tạo dự án mới?”, nút “Tạo mới” và “Hủy” | Có xác nhận tạo dự án mới; cần giữ luồng xác nhận/hủy. |
+| Chọn video và chuẩn bị dự án | Component con có nhãn “Video”; ViewModel có hàm nhận URI, copy URI vào cache và chuẩn bị media | Có luồng đưa video vào dự án; chưa xác định đầy đủ mọi loại nguồn nhập. |
+| Chất lượng xuất | Component la/g1 hiển thị 4K, 2K, 1080P, 720P, 480P và nút “Xuất” | Có chọn độ phân giải trước khi xuất. |
+| Cảnh báo độ phân giải | Hộp thoại “Cảnh báo độ phân giải” và nút “Đã hiểu” | Có cảnh báo trong luồng xuất khi độ phân giải cần lưu ý. |
+| Video dài | Hộp thoại “CẢNH BÁO VIDEO DÀI”, nút “Vẫn tiếp tục” và “Hủy” | Có xác nhận riêng cho video dài. |
+| Tiến trình xuất | Trạng thái “Đang xuất video...” | Có trạng thái xử lý xuất; cần phản ánh tiến trình/kết quả, không chỉ nút giả. |
+| Tiến trình tải/chuẩn bị | Trạng thái “Đang tải video...” | Có trạng thái tải/chuẩn bị media trong editor; chưa kết luận đây là downloader đa nền tảng. |
+| Điều chỉnh layer | Nhãn “Độ mờ”, “Cỡ chữ”, “Kích thước” và đơn vị px | Có nhóm điều chỉnh thuộc tính hiển thị/layer; chưa đủ căn cứ khẳng định toàn bộ thuộc tính/range. |
+| Dọn tài nguyên | Trạng thái “Đang dọn dẹp tài nguyên...” | Có bước cleanup tài nguyên sau thao tác. |
+| TTS trong editor | Các lựa chọn VieNeu-TTS, VieNeu-TTS-Nano, Kokoro TTS, Piper TTS; trạng thái tải model clone, trích xuất giọng clone, chuẩn bị giọng đọc thử | Editor có luồng giọng đọc/model và clone voice; không thay bằng SpeechSynthesis rồi gọi là tương đương. |
+| Dịch AI trong editor | Trạng thái “Đang dịch AI...” và thao tác “Dừng dịch” | Có tác vụ dịch AI có thể dừng; cần port trạng thái chạy/dừng và lỗi. |
+| Google TTS | Hộp thoại “Thiếu Google TTS”, nút “Cài đặt” và “Đóng” | Có kiểm tra phụ thuộc Google TTS và đường dẫn cài đặt khi thiếu. |
+
+### 14.3. Lời gọi ViewModel liên quan
+
+Các component Editor gọi nhiều API state/action trên la/q3. Trong số lời gọi đã xác nhận:
+
+- H(Uri) nhận URI media.
+- m1(Uri) xử lý URI được chọn trong luồng trích xuất phụ đề.
+- n1(Context, Uri, boolean) và s1(Context, Uri, long) là entry xử lý media theo context/URI; cần đọc thân hàm riêng trước khi gán ý nghĩa chi tiết.
+- o1(int) cập nhật giá trị lựa chọn dạng số; chưa gán nhãn nghiệp vụ do symbol bị obfuscate.
+- y1(long) cập nhật giá trị dạng long; cần truy vết call site đầy đủ trước khi xác định là timeline position hay duration.
+- Q1(float, float) cập nhật cặp giá trị float; chưa kết luận đó là scale/position cụ thể.
+- S1(...) và O1(...) nhận nhiều tham số số và chuỗi, cho thấy có cấu hình render/layer phức hợp; cần ánh xạ từng tham số từ call site trước khi port.
+- I(Set, boolean, int) và u1(Set, boolean, continuation) thao tác trên tập lựa chọn; chưa xác định đầy đủ ý nghĩa từ chữ ký đơn lẻ.
+
+ViewModel la/q3 cũng có helper liên quan media như copy URI vào cache, lấy danh sách/chuẩn hóa dữ liệu subtitle, retry/merge và xuất file. Cần đối chiếu contract này với component con trước khi triển khai lại.
+
+### 14.4. Những gì chưa được phép tuyên bố
+
+- Chưa giải mã xong ý nghĩa tất cả 65 method helper trong l6/l và toàn bộ callback class.
+- Chưa lập bản đồ đầy đủ giữa từng control timeline/layer/audio và từng method la/q3.
+- Chưa xác minh codec, giới hạn thời lượng, thông số render, định dạng xuất thực tế ở từng thiết bị.
+- Chưa chứng minh Web editor hiện tại có timeline, layer, audio, overlay, TTS và render tương đương. Các nút hoặc công cụ trim/merge độc lập không thay thế được editor gốc.
+
+### 14.5. Checklist port Editor bắt buộc
+
+1. Chọn video → đọc metadata → tạo/mở project → giữ URI/cache và trạng thái project.
+2. Dựng timeline và các layer; kiểm tra thêm/sửa/xóa/chọn layer.
+3. Port overlay chữ/logo và các điều khiển opacity, cỡ chữ, kích thước; xác minh đơn vị/range từ source.
+4. Port audio/âm thanh hiệu ứng và thao tác đồng bộ timeline sau khi truy vết component tương ứng.
+5. Port dịch AI và trạng thái dừng/lỗi.
+6. Port từng TTS engine/model được app hỗ trợ và luồng clone voice.
+7. Chọn độ phân giải → hiển thị cảnh báo phù hợp → xuất → báo tiến trình/kết quả → cleanup.
+8. Kiểm thử output trên trình duyệt và so sánh với Android; ghi rõ khác biệt do codec/quyền/API browser.
+
+Lượt này chỉ cập nhật hồ sơ kiểm kê kỹ thuật; chưa sửa frontend Web. Không xem việc có các nhãn/điều khiển nêu trên là bằng chứng chức năng Web đã tương đương.
