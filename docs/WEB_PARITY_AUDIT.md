@@ -61,3 +61,41 @@ Các khoảng trống đã xác nhận:
 ## 6. Trạng thái kiểm kê
 
 Đã xác nhận manifest, MainActivity, các lớp OCR, dịch vụ bubble, dịch vụ subtitle, VieNeu model manager, lớp network Gemini và database entry point. Chưa hoàn thành: giải mã đầy đủ Compose navigation/screen graph, ViewModel/use case, toàn bộ Room entities/DAO, các luồng engine dịch, cấu hình endpoint và toàn bộ asset UI.
+
+
+## 7. Bằng chứng bổ sung từ lần truy vết tiếp theo (2026-12-16)
+
+### 7.1. Điều khiển dịch màn hình nổi
+
+Các enum phục hồi trong `p113ha` xác nhận các trạng thái và lệnh sau:
+
+- Trạng thái bubble: `IDLE`, `SELECTING_CROP`, `SELECTING_REALTIME`, `RUNNING_REALTIME` (`EnumC3560a`).
+- Lệnh bubble: `CLOSE`, `FULLSCREEN`, `CROP`, `PLAY`, `EXECUTE_CROP`, `EXECUTE_REALTIME`, `TOGGLE_PAUSE`, `STOP_REALTIME`, `TRIGGER_MICTS`, `TOGGLE_TTS`, `TOGGLE_SUBTITLE` (`EnumC3568e`).
+- Trạng thái tác vụ dịch: `IDLE`, `SELECTING`, `TRANSLATING` (`EnumC3580k`).
+
+Đây là bằng chứng về luồng điều khiển cần được giữ trong Web; chưa đủ để khẳng định toàn bộ nội dung màn hình hoặc từng hành vi đã được giải mã.
+
+### 7.2. OCR
+
+Interface `core/ocr/OcrEngine` xác nhận hợp đồng engine gồm: `init(Context)`, `recognize(Bitmap)`, `recognizeToBlocks(Bitmap)`, `release()`, `resetSession()`, `setFilterRatio(float)`, `finalizeCalibration()`, `isCalibrated()`. Web parity cần giữ các khái niệm phiên OCR, nhận dạng block, hiệu chỉnh vùng/lọc và giải phóng engine; không được thay bằng OCR khác rồi tuyên bố tương đương.
+
+### 7.3. Phụ đề nền
+
+`SubtitleForegroundService` là service Android riêng, sử dụng `OcrEngine`, chạy tác vụ nền/coroutine và quản lý thông báo foreground. Vì vậy giao diện phụ đề web chỉ có import/chỉnh SRT hoặc Whisper không phải bản port của luồng phụ đề gốc. Cần truy vết đầy đủ tham số Intent, xử lý frame/OCR, hậu xử lý, định dạng lưu và notification action trước khi triển khai tương đương.
+
+### 7.4. VieNeu và voice cloning
+
+`VieNeuModelManager` xác nhận hai gói model riêng:
+
+- TTS chính: `vieneu_v3_turbo_int8.zip`, yêu cầu các file ONNX, `vieneu_v3_heads.npz`, `voices_v3_turbo.json`.
+- Voice cloning: `vieneu_v3_turbo_cloning.zip`, yêu cầu `speaker_encoder.onnx`, `moss_audio_tokenizer_encode.onnx`, `moss_audio_tokenizer_encode.data`.
+- Có các thao tác kiểm tra tải, tải model kèm callback tiến độ, import ZIP, xóa model và kiểm tra riêng gói cloning.
+
+Web không được thay phần này bằng SpeechSynthesis của trình duyệt và coi là parity. Cần port runtime/model tương thích hoặc cung cấp backend chạy đúng model; nếu chưa làm được phải đánh dấu chưa tương đương.
+
+### 7.5. Việc chưa được phép kết luận
+
+- Chưa giải mã xong Compose root lambda được gọi từ `MainActivity`; các symbol bị obfuscate.
+- Chưa có danh sách đầy đủ route/screen và quan hệ ViewModel → use case → repository.
+- Các enum bubble trên chỉ xác nhận trạng thái/lệnh, không phải sơ đồ UI hoàn chỉnh.
+- Không thay đổi giao diện/logic web trong lần truy vết này; đây là cập nhật căn cứ kỹ thuật để tránh tiếp tục xây sai chức năng.
