@@ -736,3 +736,70 @@ Source inspected: `java/sources/com/tieuhongtuyen/vtranslate/core/subtitle/Subti
 - Web subtitle screen supports selecting a video, importing SRT/VTT, editing cue timing/text, previewing styled captions, and exporting SRT/VTT.
 - It also contains a Whisper Tiny browser-ASR interface, but this is a different implementation from the Android foreground OCR/subtitle service and its Gemma4 post-processing.
 - Therefore the current Web implementation is a partial substitute, not a 1:1 port of the Android subtitle workflow.
+
+
+## 21. Screen translation, OCR engines and translation configuration — verified
+
+Source files inspected:
+- `resources/smali/n6/j8.smali` — Screen Translation Settings UI.
+- `resources/smali/n6/g9.smali` — main translation engine settings.
+- `java/sources/com/tieuhongtuyen/vtranslate/core/ocr/OcrEngine.java`
+- `java/sources/com/tieuhongtuyen/vtranslate/core/ocr/PaddleOcrEngine.java`
+- `resources/smali/la/q3.smali` — ViewModel dependencies and translation engine references.
+
+### Screen Translation Settings
+The screen translation configuration stores/selects source and target language and has four OCR/translation modes:
+- `MARIAN_MT` — MarianMT (Offline).
+- `MLKIT` — Google ML Kit (Offline).
+- `GROQ` — Groq AI (Online).
+- `ONLY_OCR` — OCR only, no translation.
+
+The UI explicitly blocks enabling MarianMT until its data package is downloaded, blocks ML Kit until its language data is downloaded, and blocks Groq until an API key is entered. This means offline language packages and the online API key are prerequisites, not decorative settings.
+
+The same settings screen includes realtime configuration and OCR calibration/filter controls. TTS can be selected as a separate tool for translated text. API-key input and engine selection are part of the actual Android workflow.
+
+### OCR engine contract
+The Android `OcrEngine` interface exposes:
+- `init(Context)`
+- `recognize(Bitmap)`
+- `recognizeToBlocks(Bitmap)`
+- `release()`
+- `resetSession()`
+- `setFilterRatio(float)`
+- `finalizeCalibration()`
+- `isCalibrated()`
+
+The Paddle implementation uses NCNN and has OCR box/score thresholds, minimum-area filtering, horizontal-distance grouping, calibration samples (30), calibrated height and a filter ratio. It can return structured `OcrBlock` items, not only a single flat text string. A generic browser OCR text result does not reproduce this block/layout and calibration contract.
+
+### Translation engines in general Settings
+The general translation settings UI exposes:
+- Gemini Web — with a Google login action.
+- Gemini API — with an API key.
+- DeepSeek Web — with a DeepSeek login action.
+- Groq API — with an API key.
+
+The ViewModel separately references `geminiSyncService` and `deepSeekCookieStore`, confirming that Web-login sessions are separate from API-key providers. A static browser app must not collect or expose provider session cookies/API secrets in client code. A secure Web implementation needs a server-side proxy or per-user credential storage with explicit authorization; no secret should be committed into GitHub Pages source.
+
+### Current Web implementation comparison
+Current `web/index.html` uses:
+- Tesseract.js OCR on a selected static image, with language codes and progress.
+- MyMemory's public translation endpoint, requiring a manually selected source language; it chunks text and reports quota/errors.
+- Browser file selection and editable source/translated text.
+
+It does not implement:
+- Android realtime screen capture / floating bubble workflow.
+- OCR block geometry and Paddle NCNN calibration/filter behavior.
+- MarianMT and ML Kit offline model download/readiness/translation.
+- Groq AI mode and the screen translation engine's API-key validation.
+- Gemini Web/API, DeepSeek Web and Groq API configuration/login parity.
+- Android language-pair catalog and complete settings persistence.
+
+The Web implementation is therefore a static-image OCR + public translation fallback, not a port of Android screen translation. The browser Screen Capture API can only work after explicit user permission and while the browser session is active; it cannot reproduce Android's always-on overlay bubble or foreground service exactly.
+
+### Porting constraints / next implementation boundary
+1. Keep the Android workflow concepts: source/target language, OCR engine, translation engine, realtime mode, calibration/filter, optional TTS.
+2. Implement Web realtime only through explicit browser screen-sharing permission and visible active-session controls; explain that closing/suspending the page stops capture.
+3. Do not label Tesseract.js as Paddle/ML Kit/MarianMT. Each engine must be separately implemented and identified.
+4. Do not put Groq/Gemini API keys, DeepSeek/Google session cookies, or privileged credentials in static JS. Use a protected backend/proxy if those engines are to work.
+5. Offline translation/OCR models need opt-in downloads, progress, cache management, and device memory checks. No large model should download automatically.
+6. Do not claim parity until realtime capture, structured OCR, engine selection, language configuration, TTS handoff, and persistence have been implemented and tested.
