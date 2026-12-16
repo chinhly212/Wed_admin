@@ -543,3 +543,43 @@ Các field trên được xác nhận từ Kotlin serialization descriptors tron
 7. Chỉ đánh dấu parity khi test được trên trình duyệt thật và so sánh output với Android.
 
 Lượt này chỉ xác minh contract backend từ mã Android và cập nhật audit; chưa thay đổi frontend Web, chưa gọi API bên thứ ba và chưa xác nhận CORS/runtime.
+
+## 18. Đối chiếu contract Android với Web hiện tại (2026-12-16)
+
+Đã đọc trực tiếp `web/index.html`, `web/config.js` và `web/README.md`.
+
+### Hiện trạng downloader Web
+
+- Home có tile mở màn hình `download`.
+- Màn hình hiện chỉ có input URL, dropdown nền tảng và nút “Kiểm tra liên kết”.
+- Nút chỉ gọi `showNotice(...)` thông báo chưa kết nối máy chủ tải video.
+- Chưa có extract API, channel API, metadata, thumbnail, danh sách format, lựa chọn chất lượng, tải từng mục/tải tất cả, progress theo tác vụ hoặc danh sách file đã tải.
+- README cũng tự xác nhận downloader hiện mới là giao diện; chưa có server-side downloader.
+
+### Khoảng cách với Android
+
+| Contract Android | Web hiện tại |
+|---|---|
+| Chuẩn hóa short-link | Chưa có |
+| POST /api/extract | Chưa có |
+| Metadata title/thumbnail/duration/source/author/views/likes | Chưa có |
+| Danh sách formats (label/type/ext/filesize/url) | Chưa có |
+| Channel/playlist API, limit 50, filter all | Chưa có |
+| Tải từng video và tải tất cả | Chưa có |
+| Progress, dung lượng, lỗi/thành công theo tác vụ | Chưa có |
+| Download file + safe filename + lưu thiết bị | Chưa có |
+| Remux faststart, fallback file gốc | Chưa có |
+
+### Quyết định kỹ thuật
+
+Không nối thẳng frontend bằng một đoạn fetch chưa kiểm thử. Android dùng OkHttp và tự đặt Origin/Referer/User-Agent; browser không thể giả lập đầy đủ các header này, và chính sách CORS của GenDownload quyết định browser có được phép đọc response hay không. Cần một endpoint proxy cùng origin do dự án kiểm soát, hoặc xác minh rõ CORS cho phép gọi trực tiếp. Không được đưa khóa bí mật vào `web/config.js`.
+
+### Bước triển khai tiếp theo
+
+1. Xác định runtime backend sẵn có của dự án (hiện workflow là GitHub Pages static deploy; chưa thấy API server/function trong cây file dự án).
+2. Chọn backend/proxy có thể deploy độc lập và quản lý được, không phụ thuộc máy người dùng.
+3. Port đúng request/response contract ở mục 17.
+4. Nối UI hiện có với các trạng thái thực, sau đó kiểm thử extract, channel, download một/tất cả, lỗi và file lưu trên Android Chrome.
+5. Nếu chưa có backend deploy được, giữ thông báo rõ ràng thay vì tạo nút giả hoặc giả lập kết quả.
+
+Không có frontend/backend runtime nào được sửa trong lượt này; đây là đối chiếu có căn cứ giữa source Android và Web hiện tại.
