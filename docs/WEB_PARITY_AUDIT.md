@@ -262,3 +262,39 @@ Composable `o6/gb.a(navController, ...)` nhận NavController và đọc danh s�
 ### 12.4. Những phần chưa xác định
 
 Ba route đã xác minh, nhưng chưa truy ngược được toàn bộ destination composables và nội dung từng trang Home, Editor, Config. Cần tiếp tục đọc NavHost và các destination lambda được gắn với route; sau đó lập checklist chi tiết theo từng trang trước khi chỉnh frontend.
+
+
+## 13. Truy vết NavHost và nội dung các destination (2026-12-16)
+
+### 13.1. Đã tìm được NavHost thực tế
+
+Smali `la/r0.smali` chứa lambda `$this$NavHost` và đăng ký trực tiếp các route bằng `Ln6/y9.c`. Đây là bằng chứng gắn route với composable, không còn chỉ suy ra từ BottomNavItem.
+
+| Route | Composable đích | Nội dung đã xác minh |
+|---|---|---|
+| `home` | `n6/r8.a` | Trang chủ; có thẻ Trình biên tập Video, Dịch màn hình, Tải Video, Text To Speech, Trợ lý vTranslate, Cộng đồng và Quản lý thành viên. |
+| `video_editor` | `l6/l.a` | Trình biên tập video; có luồng chọn video/tạo dự án, xuất video, lớp nội dung và điều khiển xử lý. |
+| `settings` | `n6/g9.b` (qua `ya/e`) | Cài đặt engine dịch: Gemini API/Web, DeepSeek Web, Groq API; trạng thái kết nối/thiết lập. |
+| `screen_translation_settings` | `n6/j8.g` | Cấu hình dịch realtime, OCR, ngôn ngữ nguồn/đích, engine ML Kit/MarianMT/Groq/Only OCR, TTS và API key. |
+| `member_management` | `o6/ja.a` | Quản lý thành viên; bảng tổng user, USER PRO, dùng thử và các thao tác quản trị liên quan. |
+| `video_download` | `o6/cg.c` | Tải video đa nền tảng; trạng thái tải, danh sách file đã tải, tải từng video/tải tất cả, chất lượng và MP4. |
+| `text_to_audio` | `n6/z9.a` | Text To Speech; Piper, VieNeu, VieNeu Nano, Kokoro, model/voice, voice cloning và xuất âm thanh. |
+| `sassy_assistant` | `o6/rb.b` | Trợ lý vTranslate; giao diện hội thoại, trạng thái lắng nghe/hỏi trợ lý, yêu cầu cấu hình API. |
+
+### 13.2. Cách ánh xạ destination được kiểm chứng
+
+- `la/r0` đăng ký lần lượt các route và tạo `ya/b(navController, index)` cho Home, Video Editor, Screen Translation Settings, Member Management, Video Download, Text To Audio; route Settings dùng composable riêng `ya/f`.
+- Bảng packed-switch trong `ya/b` ánh xạ index sang các composable nêu trên. Nhánh mặc định gọi `o6/rb.b`, tương ứng route `sassy_assistant`.
+- `ya/c` xử lý chọn mục bottom-nav và gọi NavController navigate tới route tương ứng.
+
+### 13.3. Quy tắc port sang Web
+
+- Giữ đúng ba mục điều hướng chính HOME / EDITOR / CONFIG; các route phụ phải được mở từ đúng trang/chức năng gốc, không biến thành tab mới.
+- Home phải là trang tổng hợp lối vào các công cụ, không thay thế bằng dashboard giả hoặc thêm module không có trong app.
+- Editor là destination riêng; không gộp toàn bộ tính năng tải video/TTS vào trang Editor.
+- Settings gốc chứa cài đặt engine dịch; các cấu hình OCR/realtime thuộc route `screen_translation_settings`. Cần tiếp tục truy vết đường mở route phụ và toàn bộ thao tác trong từng màn trước khi triển khai.
+- Những thay đổi người dùng yêu cầu (bỏ trial/app lock, thêm đăng nhập/đăng ký; chỉ thay UI Web sang Liquid Glass) là yêu cầu sản phẩm bổ sung, không phải chức năng gốc được tìm thấy trong APK.
+
+### 13.4. Trạng thái
+
+Đã xác định được 8 route và composable đích. Chưa hoàn tất kiểm kê mọi điều khiển, trạng thái, API và thao tác con của từng màn; chưa chỉnh sửa `web/index.html` trong commit này. Không được tuyên bố parity hoàn tất cho tới khi checklist chức năng và kiểm thử từng luồng đạt.
