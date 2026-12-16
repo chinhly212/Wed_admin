@@ -153,3 +153,39 @@ Manifest khai báo các capability quan trọng:
 ### 9.4. Giới hạn và bước cần làm trước khi port root UI
 
 Hiện chưa đủ bằng chứng để dựng lại toàn bộ màn hình từ MainActivity vì lambda Compose root chưa được giải mã. Không được tự suy ra Home, tab hoặc route chỉ từ tên các module. Việc tiếp theo phải trích xuất/đọc smali của lớp `p113ha.C3564c` (hoặc lớp synthetic tương ứng) và lần theo các composable được gọi; sau đó lập bảng route → state holder/ViewModel → use case/repository → chức năng. Cho tới khi có bảng đó, Web vẫn chưa đạt parity và không nên tuyên bố hoàn thành.
+
+
+## 10. Truy vết Compose root qua Smali (2026-12-16)
+
+### 10.1. Đã giải được lớp root bị thiếu trong Java
+
+- `MainActivity.smali` cho thấy Compose lambda không phải file Java `p113ha/C3564c.java`; symbol đã bị R8 đổi tên. Lớp thực tế được gọi là `ha/c` với nhánh constructor index 7.
+- Nhánh này thu thập 8 luồng trạng thái từ `w8/m` (ViewModel) rồi chuyển vào composable `la/p`.
+- `la/p` gọi `o6/fb.a(...)` để dựng content chính. Đây là chuỗi gọi thực tế: `MainActivity → ha/c → la/p → o6/fb`.
+
+### 10.2. Trạng thái gắn với MainActivity/ViewModel
+
+Kotlin metadata của MainActivity xác nhận các trạng thái: `isActivated`, `isAppKilled`, `trialDaysLeft`, `isBetaWelcomeShown`, `isNetworkTimeout`, `memberCode`, `updateInfo`, `downloadState`.
+
+ViewModel `w8/m` nhận các dependency `licenseManager`, `dataRepository`, `appUpdateChecker`, `appUpdateDownloader`; ngoài ra giữ các state flow và Firebase Remote Config. Điều này xác nhận bản Android gốc có logic license/trial, dữ liệu và cập nhật ứng dụng. Theo yêu cầu đã chốt cho bản ConTra Web, phần trial/khóa app/unlock screen phải được loại bỏ; các phần dữ liệu và cập nhật cần được đối chiếu/thiết kế tương đương phù hợp Web, không được bỏ qua âm thầm.
+
+### 10.3. Các dấu vết tính năng trong composable gốc
+
+Trong root content đã xác minh các key remote config `tiktok_support_link`, `video_editor`, `text_to_audio`, `sassy_assistant`. Root còn truyền `memberCode`, trạng thái beta welcome, thông tin cập nhật và download state xuống composable chính. Các key này là bằng chứng về những vùng chức năng/cấu hình cần truy tiếp, chưa đủ để kết luận đầy đủ danh sách tab hoặc luồng tính năng.
+
+### 10.4. Bảng parity hiện tại (không suy đoán)
+
+| Hạng mục Android | Bằng chứng | Tình trạng Web cần đạt |
+|---|---|---|
+| Entry point + trạng thái app | MainActivity metadata và `w8/m` | Chưa xác minh parity |
+| Content root / điều hướng | `ha/c → la/p → o6/fb` | Chưa lập được toàn bộ route |
+| Mã thành viên | `memberCode` truyền vào root | Cần kiểm tra luồng hiển thị và lưu |
+| Cập nhật app | `updateInfo`, `downloadState`, checker/downloader | Cần ánh xạ sang cập nhật Web/PWA phù hợp |
+| Trial/license gate | `isActivated`, `trialDaysLeft`, licenseManager | Chủ động loại bỏ theo yêu cầu ConTra Web |
+| Video editor / text-to-audio / assistant | Remote-config keys | Cần lần theo composable và xử lý thực tế; chưa xác nhận parity |
+| Bubble / screen capture / OCR phụ đề | Các service và OCR contract ở mục trước | Cần port từng luồng; browser có giới hạn quyền nền |
+| VieNeu TTS và voice cloning | Model manager/catalog/engine ở mục trước | Chưa xác minh parity |
+
+### 10.5. Bước truy tiếp
+
+Tiếp tục phân rã `o6/fb` và các composable được gọi từ nó để lấy danh sách tab/route thật; lần theo navigation graph và các screen-specific state holder. Không chỉnh giao diện Web dựa trên các key cấu hình đơn lẻ và không xem các module Tesseract/MyMemory/Whisper đã thêm trước đó là bằng chứng parity.
