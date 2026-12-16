@@ -667,3 +667,14 @@ Web hiện tại vì thế chỉ là TTS browser fallback, chưa phải port TTS
 8. Giữ SpeechSynthesis như engine fallback có nhãn rõ, không dùng làm bằng chứng parity.
 
 Lượt này cập nhật kiểm kê TTS/subtitle; chưa sửa frontend hoặc tải model lớn.
+
+## 20. Đồng bộ cấu trúc bottom navigation Web với Android (2026-12-16)
+
+Đã sửa `web/index.html`:
+- Bottom navigation Web trước đó có 5 mục: Home, Dịch, Phụ đề, Video, Cài đặt.
+- Android gốc có đúng 3 mục chính theo thứ tự: HOME, EDITOR, CONFIG.
+- Web hiện có 3 mục chính: Trang chủ, Biên tập, Cài đặt.
+- Các màn Dịch màn hình, Phụ đề, Tải video và Text To Speech vẫn truy cập từ các tile trên Trang chủ; khi mở các màn phụ này, trạng thái active của bottom navigation vẫn nằm ở Trang chủ.
+- Màn Biên tập và Cài đặt giữ tab riêng.
+
+Phạm vi sửa chỉ ở Web; không sửa giao diện Android gốc. Đây là đồng bộ cấu trúc điều hướng, không có nghĩa nội dung chức năng Editor đã đạt parity. Chưa chạy kiểm thử trình duyệt/Pages trong lượt này.
